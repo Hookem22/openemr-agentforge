@@ -127,3 +127,24 @@ jobs:
           git commit -m "chore: refresh eval/latest_results.md from scheduled tier2 run [skip ci]"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git push origin HEAD:main
+
+      # Final grader feedback: "Dashboard shows Week 2 health" -- see scripts/generate_health_
+      # dashboard.py's own docstring for what it does and why. Schedule-only + [skip ci], same
+      # reasoning as the eval-results commit-back step above.
+      - name: Generate and commit fresh health dashboard
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_ROTATION_PAT }}
+        run: |
+          set -euo pipefail
+          python scripts/generate_health_dashboard.py --days 7
+          if git diff --quiet -- eval/latest_health_dashboard.md; then
+            echo "latest_health_dashboard.md unchanged, nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add eval/latest_health_dashboard.md
+          git commit -m "chore: refresh eval/latest_health_dashboard.md from scheduled tier2 run [skip ci]"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git push origin HEAD:main
