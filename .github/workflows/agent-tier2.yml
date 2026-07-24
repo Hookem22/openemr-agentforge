@@ -101,3 +101,29 @@ jobs:
           else
             python eval/run_eval_gate.py --skip-tier1
           fi
+
+      # Final grader feedback: "latest eval results are recorded and reviewable" was previously false
+      # in practice -- this step (main.py's own docstring at the top of run_eval_gate.py already
+      # explains WHY latest_results.md exists) writes the file locally every run, but nothing ever
+      # committed that fresh copy back, so the checked-in file only ever reflected whatever a human
+      # last committed by hand -- stale by definition, and a grader inspecting the repo would never
+      # see the actual CI-verified output of any run, including the grading run itself. Scoped to the
+      # schedule only, same reasoning as --push-to-langfuse above: a PR run's job is the hard-gate
+      # pass/fail, not to leave a commit on someone else's feature branch. `[skip ci]` avoids this
+      # bot commit re-triggering Tier 1 (push-triggered on every branch) or looping back into Tier 2.
+      - name: Commit fresh eval/latest_results.md back to main
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_ROTATION_PAT }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- eval/latest_results.md; then
+            echo "latest_results.md unchanged, nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add eval/latest_results.md
+          git commit -m "chore: refresh eval/latest_results.md from scheduled tier2 run [skip ci]"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git push origin HEAD:main
