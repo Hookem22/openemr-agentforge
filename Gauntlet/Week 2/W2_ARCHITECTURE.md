@@ -433,8 +433,12 @@ additionally confirm the one owned OpenEMR write matches the same id via the ser
    and the manual smoke test in the plan's verification section.
 2. **Claude-vision bounding boxes are approximate**, not pixel-perfect ground truth. This is disclosed
    explicitly rather than presented as precise OCR — the "vision extraction without invention" hard problem is
-   addressed by making low-confidence/unlocated fields visibly flagged, not by pretending bbox accuracy is
-   higher than it is.
+   addressed by making low-confidence fields visibly flagged AND held back from persistence (`CONFIDENCE_
+   THRESHOLD` in `agent/app/ingestion.py`, checked in `persist_lab_results`/`persist_intake_facts` before any
+   OpenEMR write, with the widget UI marking each held-back field "UNCERTAIN, NOT saved to chart" — Final
+   feedback: this claim was previously true only of the eval-time confidence *display*, not the actual write
+   path, which persisted every field regardless of confidence until this was fixed), not by pretending bbox
+   accuracy is higher than it is.
 3. **Small guideline corpus** (5-10 documents) — sufficient to demonstrate a working hybrid retriever per the
    assignment's explicit "reliable hybrid retriever, not a full platform" framing, not a comprehensive
    clinical knowledge base.

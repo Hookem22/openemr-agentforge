@@ -423,6 +423,23 @@ $copilotIsAuthorized = !empty($session->get('copilot_access_token'));
         submitMessage(message);
     });
 
+    // Must match app/ingestion.py's CONFIDENCE_THRESHOLD -- Final feedback ("unsupported facts made
+    // visible"): a field below this is never persisted to the chart (held back server-side), and
+    // must read as visibly uncertain here too, not just a plain number alongside confident ones.
+    const LOW_CONFIDENCE_THRESHOLD = 0.5;
+
+    function confidenceSuffix(confidence) {
+        if (confidence === undefined) {
+            return '';
+        }
+        return ' (confidence ' + Math.round(confidence * 100) + '%' +
+            (confidence < LOW_CONFIDENCE_THRESHOLD ? ' -- UNCERTAIN, NOT saved to chart' : '') + ')';
+    }
+
+    function addExtractedLine(text, confidence) {
+        addLine('• ' + text + confidenceSuffix(confidence), confidence !== undefined && confidence < LOW_CONFIDENCE_THRESHOLD ? 'warn' : 'answer');
+    }
+
     function renderIngestResult(docType, result) {
         const extraction = result.extraction || {};
         if (docType === 'lab_pdf') {
@@ -430,14 +447,19 @@ $copilotIsAuthorized = !empty($session->get('copilot_access_token'));
             addLine('Extracted ' + results.length + ' lab result(s) from the document.', 'answer');
             results.forEach(function (r) {
                 const flag = r.abnormal_flag ? ' [ABNORMAL]' : '';
-                const conf = r.confidence !== undefined ? ' (confidence ' + Math.round(r.confidence * 100) + '%)' : '';
-                addLine('• ' + r.test_name + ': ' + r.value + ' ' + (r.unit || '') + flag + conf, 'answer');
+                addExtractedLine(r.test_name + ': ' + r.value + ' ' + (r.unit || '') + flag, r.confidence);
             });
         } else {
             const meds = extraction.current_medications || [];
             const allergies = extraction.allergies || [];
             const familyHistory = extraction.family_history || [];
             addLine('Extracted ' + meds.length + ' medication(s), ' + allergies.length + ' allerg(y/ies), ' + familyHistory.length + ' family history entr(y/ies).', 'answer');
+            meds.forEach(function (m) {
+                addExtractedLine('Medication: ' + m.name + (m.dose ? ' ' + m.dose : ''), m.confidence);
+            });
+            allergies.forEach(function (a) {
+                addExtractedLine('Allergy: ' + a.allergen + (a.reaction ? ' (' + a.reaction + ')' : ''), a.confidence);
+            });
             if (extraction.chief_concern && extraction.chief_concern.text) {
                 addLine('Chief concern: ' + extraction.chief_concern.text, 'answer');
             }

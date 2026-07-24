@@ -33,6 +33,16 @@ CATEGORY_BY_DOC_TYPE: dict[DocType, str] = {
 
 IMAGE_MIMETYPES = {"image/png", "image/jpeg", "image/jpg"}
 
+# Final feedback ("unsupported facts made visible"): every extracted field already carries the
+# VLM's own confidence (schemas.py's _ExtractedField), but nothing acted on it -- persist_lab_results
+# and persist_intake_facts wrote every field to OpenEMR regardless, so a low-confidence guess and a
+# clearly-read value were indistinguishable once persisted. Fields below this threshold are held
+# back from the write path entirely (never silently written as established fact) and reported
+# separately (skipped_low_confidence) so the caller can flag them to the clinician instead. 0.5 is
+# below every confidence value in this project's own real fixtures (0.9-0.95) -- deliberately
+# conservative, so it only catches genuinely low-confidence reads, not routine variance.
+CONFIDENCE_THRESHOLD = 0.5
+
 
 class IngestionError(RuntimeError):
     """Raised for a hard failure in the ingestion pipeline (upload rejected, extraction call
@@ -389,9 +399,20 @@ def persist_lab_results(
 
     Retried on the full transient-error set (retry.py), not just connect failures: unlike
     _upload_document, a duplicate call here is a harmless server-side no-op (external_id dedup), so
-    a ReadTimeout-then-retry can't create a duplicate write."""
-    if not extraction.results:
-        return {"skipped": True, "procedure_order_id": None, "result_ids": []}
+    a ReadTimeout-then-retry can't create a duplicate write.
+
+    Final feedback ("unsupported facts made visible"): a result the VLM couldn't confidently read
+    is now never silently written to the chart as an established fact -- it's held back and
+    reported under skipped_low_confidence instead, for the same reason persist_intake_facts holds
+    back low-confidence medications/allergies below."""
+    confident_results = [r for r in extraction.results if r.confidence >= CONFIDENCE_THRESHOLD]
+    low_confidence_results = [r for r in extraction.results if r.confidence < CONFIDENCE_THRESHOLD]
+
+    if not confident_results:
+        return {
+            "skipped": True, "procedure_order_id": None, "result_ids": [],
+            "skipped_low_confidence": [{"test_name": r.test_name, "confidence": r.confidence} for r in low_confidence_results],
+        }
 
     payload = {
         "document_id": document_id,
@@ -404,7 +425,7 @@ def persist_lab_results(
                 "collection_date": r.collection_date,
                 "abnormal_flag": r.abnormal_flag,
             }
-            for r in extraction.results
+            for r in confident_results
         ],
     }
     resp = httpx.post(
@@ -414,7 +435,10 @@ def persist_lab_results(
         timeout=30.0,
     )
     resp.raise_for_status()
-    return resp.json()
+    result = resp.json()
+    if low_confidence_results:
+        result["skipped_low_confidence"] = [{"test_name": r.test_name, "confidence": r.confidence} for r in low_confidence_results]
+    return result
 
 
 @retry_connect_only_http
@@ -484,6 +508,11 @@ def persist_intake_facts(
         if med.name.strip().lower() in existing_med_names:
             persisted["medications"].append({"ok": True, "skipped": True, "reason": "already documented"})
             continue
+        if med.confidence < CONFIDENCE_THRESHOLD:
+            # Final feedback ("unsupported facts made visible"): never silently write a
+            # low-confidence read as an established fact -- same treatment as persist_lab_results.
+            persisted["medications"].append({"ok": True, "skipped": True, "reason": "low confidence", "confidence": med.confidence})
+            continue
         result = _post_json_tolerant(
             f"{settings.oemr_api_base_url}/patient/{patient_id}/medication",
             headers,
@@ -507,6 +536,12 @@ def persist_intake_facts(
     for allergy in extraction.allergies:
         if allergy.allergen.strip().lower() in existing_allergens:
             persisted["allergies"].append({"ok": True, "skipped": True, "reason": "already documented"})
+            continue
+        if allergy.confidence < CONFIDENCE_THRESHOLD:
+            # Final feedback ("unsupported facts made visible") -- an uncertain allergy read is
+            # especially unsafe to silently write as fact, since a fabricated-or-missed allergy
+            # entry is exactly the kind of error a clinician needs surfaced, not silently persisted.
+            persisted["allergies"].append({"ok": True, "skipped": True, "reason": "low confidence", "confidence": allergy.confidence})
             continue
         result = _post_json_tolerant(
             f"{settings.oemr_api_base_url}/patient/{patient_uuid}/allergy",
