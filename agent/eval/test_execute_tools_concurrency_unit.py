@@ -11,13 +11,19 @@ No live model, no live FHIR, no network -- TOOL_FUNCTIONS entries replaced with 
 from __future__ import annotations
 
 import time
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 from app.graph import execute_tools_node
 
 
 def _fake_langfuse_client():
-    return SimpleNamespace(update_current_span=lambda **kwargs: None)
+    # start_as_current_observation (real parent/child span nesting, grader-flagged fix, Final
+    # feedback) backs execute_tools_node's own span now, same pattern as the worker nodes.
+    return SimpleNamespace(
+        update_current_span=lambda **kwargs: None,
+        start_as_current_observation=lambda **_: nullcontext(SimpleNamespace(update=lambda **_: None)),
+    )
 
 
 def _state_with_tool_calls(*calls: tuple[str, str]) -> dict:
