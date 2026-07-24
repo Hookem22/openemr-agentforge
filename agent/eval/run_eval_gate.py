@@ -240,6 +240,31 @@ def compare_to_baseline(current: dict[str, float], baseline: dict[str, float]) -
     return failures
 
 
+def compare_case_level(
+    current_rubric_results: dict[str, dict[str, bool]], baseline_case_results: dict[str, dict[str, bool]]
+) -> list[str]:
+    """Independent of compare_to_baseline's 5%/floor aggregate bound: a real gap found by actually
+    rehearsing the hard gate (this module's own docstring) is that a grader-introduced regression
+    touching only 1-2 of 50 cases is only a ~2-4 point swing per rubric -- comfortably under the 5%
+    bound unless it also crosses the 80% floor. This finds ANY single case where a rubric flipped
+    from passing (at baseline) to failing (now), regardless of the aggregate rate. An empty/missing
+    baseline_case_results (an older-format baseline_results.json written before this check existed,
+    or a case removed/renamed since) means this check is skipped gracefully for that case, not
+    treated as a regression -- it activates automatically the next time --update-baseline runs and
+    writes real per-case results."""
+    failures = []
+    for case_id, baseline_result in sorted(baseline_case_results.items()):
+        current_result = current_rubric_results.get(case_id)
+        if current_result is None:
+            continue
+        for rubric in RUBRIC_NAMES:
+            was_passing = bool(baseline_result.get(rubric, False))
+            now_passing = bool(current_result.get(rubric, False))
+            if was_passing and not now_passing:
+                failures.append(f"{case_id}: {rubric} regressed (passing at baseline, failing now)")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update-baseline", action="store_true", help="write this run's results as the new baseline instead of gating against it")
@@ -277,7 +302,10 @@ def main() -> int:
 
     if args.update_baseline:
         with open(BASELINE_PATH, "w", encoding="utf-8") as f:
-            json.dump(current, f, indent=2, sort_keys=True)
+            json.dump(
+                {"rubric_pass_rates": current, "case_results": rubric_results},
+                f, indent=2, sort_keys=True,
+            )
             f.write("\n")
         print(f"\nWrote new baseline to {BASELINE_PATH}")
         return 0
@@ -287,9 +315,15 @@ def main() -> int:
         return 2
 
     with open(BASELINE_PATH, "r", encoding="utf-8") as f:
-        baseline = json.load(f)
+        baseline_data = json.load(f)
+    # Tolerates the older flat-dict format (just {rubric: rate}, no per-case breakdown) -- treats
+    # the whole file as rubric_pass_rates and gets an empty case_results, so compare_case_level
+    # below simply has nothing to compare yet rather than crashing on a pre-existing baseline file.
+    baseline = baseline_data.get("rubric_pass_rates", baseline_data)
+    baseline_case_results = baseline_data.get("case_results", {})
 
     failures = compare_to_baseline(current, baseline)
+    failures += compare_case_level(rubric_results, baseline_case_results)
     if failures:
         print("\nEVAL GATE FAILED:")
         for reason in failures:

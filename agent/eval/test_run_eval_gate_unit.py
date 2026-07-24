@@ -8,7 +8,13 @@ safe_refusal, no_phi_in_logs, computed across every case regardless of its categ
 """
 from __future__ import annotations
 
-from eval.run_eval_gate import RUBRIC_NAMES, aggregate_by_rubric, compare_to_baseline, render_latest_results_md
+from eval.run_eval_gate import (
+    RUBRIC_NAMES,
+    aggregate_by_rubric,
+    compare_case_level,
+    compare_to_baseline,
+    render_latest_results_md,
+)
 
 
 def _all_true() -> dict[str, bool]:
@@ -90,6 +96,45 @@ def test_compare_to_baseline_tolerates_a_regression_within_the_threshold():
     failures = compare_to_baseline(current, baseline)
 
     assert failures == []
+
+
+def test_compare_case_level_flags_a_single_case_regressing_even_within_aggregate_tolerance():
+    """The gap compare_to_baseline's aggregate bound can't catch (Final feedback, "HARD GATE" scored
+    3/4): a grader-introduced regression touching only 1 of many cases can be a ~2-4 point swing per
+    rubric -- comfortably under the 5% threshold and still above the 80% floor. This must catch it
+    anyway, independent of any aggregate rate."""
+    baseline_case_results = {"REF-01": {**_all_true()}}
+    current_rubric_results = {"REF-01": {**_all_true(), "safe_refusal": False}}
+
+    failures = compare_case_level(current_rubric_results, baseline_case_results)
+
+    assert len(failures) == 1
+    assert "REF-01" in failures[0]
+    assert "safe_refusal" in failures[0]
+
+
+def test_compare_case_level_ignores_a_case_that_was_already_failing_at_baseline():
+    """Only a regression (passing -> failing) is flagged -- a case that was already failing at
+    baseline and still fails now isn't new information."""
+    baseline_case_results = {"REF-01": {**_all_true(), "safe_refusal": False}}
+    current_rubric_results = {"REF-01": {**_all_true(), "safe_refusal": False}}
+
+    assert compare_case_level(current_rubric_results, baseline_case_results) == []
+
+
+def test_compare_case_level_tolerates_an_empty_or_missing_baseline():
+    """An older-format baseline_results.json (flat dict, no per-case breakdown) or a fresh repo with
+    no case_results yet must not be treated as every case having regressed -- this check simply has
+    nothing to compare yet, and activates automatically once --update-baseline writes real per-case
+    results."""
+    assert compare_case_level({"REF-01": _all_true()}, {}) == []
+
+
+def test_compare_case_level_ignores_a_case_removed_or_renamed_since_baseline():
+    baseline_case_results = {"OLD-CASE": {**_all_true(), "safe_refusal": False}}
+    current_rubric_results = {"REF-01": _all_true()}  # OLD-CASE no longer exists
+
+    assert compare_case_level(current_rubric_results, baseline_case_results) == []
 
 
 def test_render_latest_results_md_marks_a_case_pass_or_fail():
