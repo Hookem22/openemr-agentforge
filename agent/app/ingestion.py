@@ -19,8 +19,10 @@ from langfuse import get_client, observe
 from pydantic import ValidationError
 
 from .config import settings
+from .fhir_client import FhirClient
 from .retry import retry_connect_only_http, retry_idempotent_http
 from .schemas import DocType, IntakeFormExtraction, LabPdfExtraction
+from .tools import get_allergies, get_medications
 
 # Categories seeded by docs/seed-w2-document-categories.sql. Deliberately single-word (no space)
 # -- see that file's comment for the pre-existing OpenEMR category-lookup bug this sidesteps.
@@ -454,6 +456,15 @@ def persist_intake_facts(
     SQL), POST .../allergy takes the FHIR patient uuid (AllergyIntoleranceRestController validates
     it as a UUID and 400s on a plain int) -- hence this function takes both identifiers.
 
+    Idempotency (Final feedback: re-ingesting the same intake form must not duplicate records --
+    unlike persist_lab_results, neither endpoint here has server-side dedup): before each POST, the
+    patient's current medications/allergies are read via the same FHIR tools.py functions the chat
+    agent already uses (get_medications/get_allergies), and any item whose name already matches
+    (case-insensitive) an existing record is skipped rather than re-posted. Name-only, not
+    name+dose/reaction -- a re-extraction with a slightly different-but-not-materially-different
+    dose string (e.g. VLM reading "10mg" vs "10 mg") should still be recognized as the same
+    medication, not silently duplicated because of a formatting difference.
+
     `correlation_id` is sent as X-Correlation-Id on both calls for consistency with every other
     Week 2 write, though these two stock (unmodified) OpenEMR controllers don't parse/log it
     server-side -- only the new procedure_result_from_document endpoint does (see
@@ -461,7 +472,18 @@ def persist_intake_facts(
     persisted: dict = {"medications": [], "allergies": []}
     headers = {**_headers(bearer_token, correlation_id), "Content-Type": "application/json"}
 
+    fhir = FhirClient(bearer_token)
+    existing_med_names = {
+        m["drug"].strip().lower() for m in get_medications(fhir, patient_uuid) if m.get("drug")
+    }
+    existing_allergens = {
+        a["allergen"].strip().lower() for a in get_allergies(fhir, patient_uuid) if a.get("allergen")
+    }
+
     for med in extraction.current_medications:
+        if med.name.strip().lower() in existing_med_names:
+            persisted["medications"].append({"ok": True, "skipped": True, "reason": "already documented"})
+            continue
         result = _post_json_tolerant(
             f"{settings.oemr_api_base_url}/patient/{patient_id}/medication",
             headers,
@@ -483,6 +505,9 @@ def persist_intake_facts(
         persisted["medications"].append(result)
 
     for allergy in extraction.allergies:
+        if allergy.allergen.strip().lower() in existing_allergens:
+            persisted["allergies"].append({"ok": True, "skipped": True, "reason": "already documented"})
+            continue
         result = _post_json_tolerant(
             f"{settings.oemr_api_base_url}/patient/{patient_uuid}/allergy",
             headers,
