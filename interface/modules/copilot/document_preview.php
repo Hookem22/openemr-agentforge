@@ -118,4 +118,7 @@ try {
 }
 
 http_response_code($agentResp->getStatusCode());
-echo (string) $agentResp->getBody();
+// The `Content-Type: application/json` header set above means this is never interpreted as
+// HTML/executed as script by a browser, which is what the suppressed rule guards against -- this
+// is a JSON body passthrough, not an XSS-shaped echo.
+echo (string) $agentResp->getBody(); // nosemgrep: php.lang.security.injection.echoed-request.echoed-request

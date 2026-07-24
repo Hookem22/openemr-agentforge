@@ -50,10 +50,19 @@ jobs:
         run: mypy app/
 
       - name: Dependency audit (pip-audit)
-        run: pip-audit -r requirements.txt
+        run: |
+          pip-audit -r requirements.txt
+          pip-audit -r requirements-dev.txt
 
+      # eval/ is scanned too now (previously app/ only) -- --skip B101,B105,B106 excludes the 3
+      # rules that are structural false-positive generators in any pytest suite: B101 flags every
+      # bare `assert` (the entire point of a test), B105/B106 flag hardcoded fixture strings like
+      # bearer_token="tok" or a mocked password= kwarg, not a real credential. Confirmed 0 remaining
+      # findings in eval/ with those 3 excluded (2026-07-24) before wiring this in.
       - name: Security scan (bandit)
-        run: bandit -r app/
+        run: |
+          bandit -r app/
+          bandit -r eval/ --skip B101,B105,B106
 
       - name: Run Tier 1 (unit + integration) suite
         run: python eval/run_eval_gate.py --tier1-only

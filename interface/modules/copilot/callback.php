@@ -98,6 +98,14 @@ $session->set('copilot_token_expires_at', time() + (int) ($tokens['expires_in'] 
 
 // Popup flow: tell the opener window we're done, then close ourselves. Fall back to a plain
 // redirect if this wasn't opened as a popup (window.opener is null).
+//
+// $returnUrl is real, attacker-influenceable input in origin (start.php packs it straight from
+// $_GET['return_url']), just HMAC-signed in transit so it can't be tampered with en route -- the
+// signature proves it's the SAME value start.php received, not that the value itself is safe to
+// embed. Plain json_encode() doesn't escape "<"/">" by default, so a return_url containing
+// "</script><script>..." would break out of this inline <script> block -- found by a semgrep scan
+// added the same day (php-security.yml). JSON_HEX_TAG (+ the other JSON_HEX_* flags, standard
+// practice for JSON embedded directly in an inline <script>) closes that.
 ?>
 <!DOCTYPE html>
 <html>
@@ -106,8 +114,8 @@ $session->set('copilot_token_expires_at', time() + (int) ($tokens['expires_in'] 
   if (window.opener) {
     window.opener.postMessage({ type: 'copilot-authorized' }, window.location.origin);
     window.close();
-  } else if (<?= json_encode($returnUrl !== '') ?>) {
-    window.location.href = <?= json_encode($returnUrl) ?>;
+  } else if (<?= json_encode($returnUrl !== '', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>) { // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- JSON_HEX_TAG already neutralizes </script> breakout; htmlentities() (the rule's own autofix) would corrupt this JS-string-literal context
+    window.location.href = <?= json_encode($returnUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- same JSON_HEX_TAG reasoning as the line above
   } else {
     document.body.textContent = 'Clinical Co-Pilot is now authorized. You can close this window.';
   }

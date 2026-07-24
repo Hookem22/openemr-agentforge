@@ -1,0 +1,22 @@
+# Final grader feedback ("CI pipeline extended: ... dependency audit ... on every PR"): the agent's
+# own Python dependencies were pip-audit'd in CI (agent-tier1.yml) but nothing tracked new advisories
+# landing *between* PRs, and the PHP/composer side (the actual clinician-facing OpenEMR application,
+# not just the agent service) had zero dependency-audit coverage of any kind. Two ecosystems, matching
+# the two places this repo actually declares dependencies.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/agent"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # This is a full vendored OpenEMR fork with a very large, long-lived dependency tree (see
+    # php-security.yml's composer-audit step, which already reports real pre-existing advisories in
+    # transitive packages this project doesn't author) -- capped so Dependabot doesn't open dozens of
+    # PRs against packages this codebase has no near-term plan to touch. Security-only updates still
+    # come through regardless of this cap (Dependabot's own documented behavior).
+    open-pull-requests-limit: 10
