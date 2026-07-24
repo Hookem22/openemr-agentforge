@@ -873,7 +873,11 @@ def _complete_fhir_citation(source: dict, tool_results_this_turn: list[dict]) ->
         "source_type": source.get("source_type") or "fhir",
         "source_id": source.get("source_id") or resource_id,
         "page_or_section": source.get("page_or_section") or date or "n/a",
-        "field_or_chunk_id": source.get("field_or_chunk_id") or "n/a",
+        # Final feedback ("full citation shape"): field_or_chunk_id previously hardcoded "n/a" for
+        # every FHIR citation -- the resource_type is real, always-available, deterministic
+        # information about which field this citation supports, the same role a document
+        # citation's "test_name"/"value" plays, not a placeholder.
+        "field_or_chunk_id": source.get("field_or_chunk_id") or source["resource_type"],
         "quote_or_value": source.get("quote_or_value") or "n/a",
     }
 

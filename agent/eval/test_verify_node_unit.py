@@ -23,9 +23,19 @@ def test_completes_a_bare_fhir_citation_with_the_resource_s_own_date():
         "source_type": "fhir",
         "source_id": "obs-1",
         "page_or_section": "2026-07-17",
-        "field_or_chunk_id": "n/a",
+        "field_or_chunk_id": "Observation",
         "quote_or_value": "n/a",
     }
+
+
+def test_field_or_chunk_id_defaults_to_the_resource_type_not_a_placeholder():
+    """Final feedback ("full citation shape"): field_or_chunk_id previously hardcoded "n/a" for
+    every FHIR citation -- resource_type is real, always-available, deterministic information about
+    which field this citation supports, the same role a document citation's "test_name"/"value"
+    field plays."""
+    completed = _complete_fhir_citation({"resource_type": "MedicationRequest", "resource_id": "med-1"}, [])
+
+    assert completed["field_or_chunk_id"] == "MedicationRequest"
 
 
 def test_falls_back_to_n_a_when_the_matching_tool_result_has_no_date():
