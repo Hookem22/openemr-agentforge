@@ -27,4 +27,4 @@ tenacity>=8
 # Observability (agent-implementation.md decision #3): Langfuse Cloud for now. Uses the current
 # OpenTelemetry-based client API (get_client()/observe/propagate_attributes) -- the older
 # `langfuse.decorators` module (v2 SDK) no longer exists in this major version.
-langfuse>=3
+langfuse>=4.14.1
