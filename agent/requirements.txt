@@ -8,7 +8,7 @@
 fastapi==0.139.0
 starlette==1.3.1
 uvicorn[standard]>=0.30
-httpx>=0.27
+httpx>=0.28.1
 anthropic>=0.39
 # Week 2 document ingestion: rasterizing uploaded PDF pages to images for Claude vision extraction.
 pymupdf>=1.24
