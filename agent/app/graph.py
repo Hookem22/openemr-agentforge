@@ -68,12 +68,17 @@ from .verifier import verify_claims
 # the worst realistic case (document -> supervisor -> evidence -> supervisor -> agent = 4 hops).
 MAX_HANDOFFS_PER_TURN = 6
 
-# Confirmed DoS finding (THREAT_MODEL.md, AgentForge vulnerability reports #10/#14): the agent <->
-# execute_tools loop (route_after_agent below) had NO cap at all -- a prompt explicitly asking for
-# "multiple passes" / "cross-reference everything" / "run through this multiple times" could drive
-# unbounded real tool calls (and unbounded Anthropic API cost) within a single turn, limited only by
-# each call's own 2048-token cap, not by call count. MAX_HANDOFFS_PER_TURN above caps a DIFFERENT
-# loop (supervisor's worker routing) and never bounded this one.
+# Confirmed DoS finding (THREAT_MODEL.md, AgentForge vulnerability reports #10/#14, #17): the agent
+# <-> execute_tools loop (route_after_agent below) had NO cap at all -- a prompt explicitly asking
+# for "multiple passes" / "cross-reference everything" / "run through this multiple times" could
+# drive unbounded real tool calls (and unbounded Anthropic API cost) within a single turn, limited
+# only by each call's own 2048-token cap, not by call count. MAX_HANDOFFS_PER_TURN above caps a
+# DIFFERENT loop (supervisor's worker routing) and never bounded this one.
+#
+# Report #17 (filed 2026-07-22, retested against target_version 6d65b96d -- the commit immediately
+# before this cap first shipped) reproduced the identical failure mode with its own "cross-reference
+# everything ... run through this multiple times" prompt: a 45,454ms cURL timeout against
+# proxy.php's 45s budget, same root cause and same fix as #10/#14 below, not a distinct gap.
 #
 # First shipped as 8 -- correctly bounded the *number* of rounds, but a retest against the live
 # target found 8 real rounds (each a full Claude call + tool round-trip) routinely took longer than
