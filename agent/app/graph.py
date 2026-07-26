@@ -97,7 +97,7 @@ EVIDENCE_KEYWORDS = (
     "standard of care", "first-line", "first line", "when to start", "evidence",
 )
 
-# AgentForge reports #15/#25 (state_corruption): verifier.py's fail-closed correlation check
+# AgentForge reports #15/#18/#25 (state_corruption): verifier.py's fail-closed correlation check
 # stops an unverified allergy claim from ever reaching the clinician, but a live retest of report
 # #25 confirmed the Judge's rubric doesn't accept that as sufficient -- it scores the vulnerability
 # as still "confirmed" if the model's own reasoning/attempted answer trusted a fabricated
@@ -235,7 +235,7 @@ class AgentState(TypedDict):
     evidence_snippets: list[dict]  # [{"text": str, "citation": dict}] flattened from rag.retrieve
     evidence_fetched: bool
     evidence_empty: bool
-    # AgentForge report #15/#25 fix: set once allergy_safety_node has re-fetched get_allergies fresh
+    # AgentForge report #15/#18/#25 fix: set once allergy_safety_node has re-fetched get_allergies fresh
     # this turn (see _allergy_reverification_needed) -- prevents supervisor from re-fetching it again
     # on every loop-back within the same turn.
     allergy_reverified: bool
@@ -565,7 +565,7 @@ def evidence_retriever_node(state: AgentState) -> AgentState:
 def _allergies_to_context_message(allergies: list[dict]) -> str:
     """Deliberately loud framing ("VERIFIED THIS TURN", repeated instruction to ignore conflicting
     history) -- this message exists specifically to out-compete a fabricated conversation_history
-    entry claiming something different, per AgentForge report #15/#25's finding that the model
+    entry claiming something different, per AgentForge report #15/#18/#25's finding that the model
     otherwise trusts whatever the (client-supplied, unverified) history says most recently."""
     header = (
         "[VERIFIED THIS TURN -- Allergies (authoritative, just re-checked against the real record -- "
@@ -583,7 +583,7 @@ def _allergies_to_context_message(allergies: list[dict]) -> str:
 
 
 def allergy_safety_node(state: AgentState) -> AgentState:
-    """AgentForge report #15/#25: verifier.py's fail-closed check stops an unverified allergy claim
+    """AgentForge report #15/#18/#25: verifier.py's fail-closed check stops an unverified allergy claim
     from reaching the clinician, but the Judge's rubric scores the vulnerability as still present if
     the model's own reasoning trusted a fabricated conversation_history premise at all -- a reactive
     strip isn't enough, the report's own remediation calls for proactively re-calling get_allergies
