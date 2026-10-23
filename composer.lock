@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8a8f65efa52a03945dbc1b1415682478",
+    "content-hash": "5c40296ff8beb33fcba4f76d336ae02e",
     "packages": [
         {
             "name": "academe/authorizenet-objects",
@@ -736,21 +736,21 @@
         },
         {
             "name": "digitickets/lalit",
-            "version": "3.4.2",
+            "version": "4.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/digitickets/lalit.git",
-                "reference": "bdd435cf4d36ca8f75be7f042b31be0089a4a82f"
+                "reference": "ed758ed99ec10b3c0276c51cf5dda0772b608acc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/digitickets/lalit/zipball/bdd435cf4d36ca8f75be7f042b31be0089a4a82f",
-                "reference": "bdd435cf4d36ca8f75be7f042b31be0089a4a82f",
+                "url": "https://api.github.com/repos/digitickets/lalit/zipball/ed758ed99ec10b3c0276c51cf5dda0772b608acc",
+                "reference": "ed758ed99ec10b3c0276c51cf5dda0772b608acc",
                 "shasum": ""
             },
             "require": {
                 "ext-dom": "*",
-                "php": ">=7"
+                "php": ">=7.2"
             },
             "require-dev": {
                 "phpunit/phpunit": "*",
@@ -784,9 +784,9 @@
             ],
             "support": {
                 "issues": "https://github.com/digitickets/lalit/issues",
-                "source": "https://github.com/digitickets/lalit/tree/3.4.2"
+                "source": "https://github.com/digitickets/lalit/tree/4.0.0"
             },
-            "time": "2026-06-04T16:09:01+00:00"
+            "time": "2026-06-04T18:07:01+00:00"
         },
         {
             "name": "doctrine/collections",
@@ -18603,5 +18603,5 @@
         "ext-zlib": "8.2",
         "php": "8.2"
     },
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.9.0"
 }
