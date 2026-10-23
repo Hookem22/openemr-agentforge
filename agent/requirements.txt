@@ -20,7 +20,7 @@ voyageai>=0.3
 langgraph>=0.2.34
 python-dotenv>=1.0
 pydantic==2.13.4
-pydantic_core==2.46.4
+pydantic_core==2.47.0
 # Retry logic for outbound httpx calls (app/retry.py) -- already a transitive dep via voyageai/
 # langchain-core, pinned explicitly now that app code imports it directly.
 tenacity>=8
