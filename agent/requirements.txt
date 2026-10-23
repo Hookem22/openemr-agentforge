@@ -11,7 +11,7 @@ uvicorn[standard]>=0.30
 httpx>=0.27
 anthropic>=0.39
 # Week 2 document ingestion: rasterizing uploaded PDF pages to images for Claude vision extraction.
-pymupdf>=1.24
+pymupdf>=1.28.0
 # Required by FastAPI's Form()/UploadFile() multipart parsing (the /ingest endpoint).
 python-multipart>=0.0.9
 # Week 2 hybrid RAG: sparse (BM25) search and the Voyage AI embeddings/rerank client.
