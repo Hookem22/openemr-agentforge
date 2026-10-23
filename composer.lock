@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8a8f65efa52a03945dbc1b1415682478",
+    "content-hash": "c2a8e483583785833fcd696826d0cd55",
     "packages": [
         {
             "name": "academe/authorizenet-objects",
@@ -207,28 +207,27 @@
         },
         {
             "name": "aranyasen/hl7",
-            "version": "3.2.2",
+            "version": "4.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/senaranya/HL7.git",
-                "reference": "41660db2258fbb96ce0cad2ead513acfc1cf4e9c"
+                "reference": "3d7aeec209d532e669628cfe69e659d22bb658fc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/senaranya/HL7/zipball/41660db2258fbb96ce0cad2ead513acfc1cf4e9c",
-                "reference": "41660db2258fbb96ce0cad2ead513acfc1cf4e9c",
+                "url": "https://api.github.com/repos/senaranya/HL7/zipball/3d7aeec209d532e669628cfe69e659d22bb658fc",
+                "reference": "3d7aeec209d532e669628cfe69e659d22bb658fc",
                 "shasum": ""
             },
             "require": {
                 "ext-mbstring": "*",
-                "php": "^8.0"
+                "php": ">=8.2"
             },
             "require-dev": {
-                "dms/phpunit-arraysubset-asserts": "^0.2",
                 "ext-pcntl": "*",
                 "ext-sockets": "*",
-                "phpunit/phpunit": "^9",
-                "squizlabs/php_codesniffer": "^3.6"
+                "phpunit/phpunit": "^11.5",
+                "squizlabs/php_codesniffer": "^3.11"
             },
             "type": "library",
             "extra": {
@@ -253,11 +252,17 @@
                 }
             ],
             "description": "HL7 parser, generator and sender.",
+            "keywords": [
+                "generate",
+                "hl7",
+                "parse",
+                "send"
+            ],
             "support": {
                 "issues": "https://github.com/senaranya/HL7/issues",
-                "source": "https://github.com/senaranya/HL7/tree/3.2.2"
+                "source": "https://github.com/senaranya/HL7/tree/4.0.1"
             },
-            "time": "2025-09-08T12:12:37+00:00"
+            "time": "2026-05-04T03:40:07+00:00"
         },
         {
             "name": "bacon/bacon-qr-code",
@@ -18603,5 +18608,5 @@
         "ext-zlib": "8.2",
         "php": "8.2"
     },
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.9.0"
 }
